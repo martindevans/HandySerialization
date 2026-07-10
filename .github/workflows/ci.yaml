@@ -20,16 +20,16 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v7
 
     - name: Setup NuGet
-      uses: NuGet/setup-nuget@v1.0.5
+      uses: NuGet/setup-nuget@v4.0
 
     - name: Restore dependencies
       run: nuget restore $SOLUTION
 
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v5.3.0
       with:
         dotnet-version: 10.x.x
 
@@ -39,8 +39,7 @@ jobs:
     - name: Run tests
       run: dotnet test /p:Configuration=$BUILD_CONFIG --no-restore --no-build --verbosity normal
 
-    # Get a short-lived NuGet API key
-    - name: NAcquire Nuget publishing token
+    - name: Acquire Nuget publishing token
       uses: NuGet/login@v1.2.0
       id: login
       with:

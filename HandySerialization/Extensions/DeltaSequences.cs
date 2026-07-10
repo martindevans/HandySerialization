@@ -5,6 +5,15 @@ namespace HandySerialization.Extensions;
 
 public static class DeltaSequences
 {
+    /// <summary>
+    /// Write a sequences of doubles, where each double is predicted based on the previous ones.
+    /// </summary>
+    /// <typeparam name="TByteWriter"></typeparam>
+    /// <param name="writer">Writer to write to</param>
+    /// <param name="predictorOrder">"Order" of the predictor</param>
+    /// <param name="values">The values to write</param>
+    /// <param name="offset">Offset to start at</param>
+    /// <param name="stride">Stride for each new value (skips items in span)</param>
     public static void WriteDeltaCompressedSequence<TByteWriter>(ref this TByteWriter writer, byte predictorOrder, ReadOnlySpan<double> values, int offset = 0, int stride = 1)
         where TByteWriter : struct, IByteWriter
     {

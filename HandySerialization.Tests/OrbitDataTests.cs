@@ -158,30 +158,37 @@ public class OrbitDataTests
         //// AvgBytesPerDatapoint = 47.9
         //var gzip = TestRun((page, stream) => page.Write(new GZipStream(stream, CompressionLevel.Optimal, true)));
         //Console.WriteLine("GZIP (Optimal):" + gzip);
-
+        //Console.WriteLine();
+        
         //// AvgBytesPerDatapoint = 46.3
         //var brotli = TestRun((page, stream) => page.Write(new BrotliStream(stream, CompressionLevel.Optimal, true)));
         //Console.WriteLine("Brotli (Optimal):" + brotli);
-
+        //Console.WriteLine();
+        
         //// AvgBytesPerDatapoint = 47.8
         //var deflateOpt = TestRun((page, stream) => page.Write(new DeflateStream(stream, CompressionLevel.Optimal, true)));
         //Console.WriteLine("DEFLATE (Optimal):" + deflateOpt);
-
+        //Console.WriteLine();
+        
         //// AvgBytesPerDatapoint = 42.2
         //var custom1 = TestRun(CustomWrite1);
         //Console.WriteLine("CUSTOM1:" + custom1);
-
+        //Console.WriteLine();
+        
         //// AvgBytesPerDatapoint = 41.0
         //var custom2 = TestRun(CustomWrite2);
         //Console.WriteLine("CUSTOM2:" + custom2);
+        //Console.WriteLine();
 
         // AvgBytesPerDatapoint = 19.1
         var custom3 = TestRun(CustomWrite3);
         Console.WriteLine("CUSTOM3:" + custom3);
+        Console.WriteLine();
 
         // AvgBytesPerDatapoint = 11.9
         var custom3d = TestRun(CustomWrite3WithDeflate);
         Console.WriteLine("CUSTOM3+DEFLATE:" + custom3d);
+        Console.WriteLine();
     }
 
     private static void CustomWrite1(OrbitDataPage page, Stream stream)
