@@ -12,6 +12,9 @@ public static class Floats
     public static void WriteNormalizedFloat8<T>(ref this T writer, float f)
         where T : struct, IByteWriter
     {
+        if (float.IsNaN(f))
+            throw new ArgumentOutOfRangeException(nameof(f), "Value must not be NaN");
+
         if (f is < 0 or > 1)
             throw new ArgumentOutOfRangeException(nameof(f), "Value must be [0, 1]");
 
@@ -35,6 +38,9 @@ public static class Floats
     public static void WriteNormalizedFloat16<T>(ref this T writer, float f)
         where T : struct, IByteWriter
     {
+        if (float.IsNaN(f))
+            throw new ArgumentOutOfRangeException(nameof(f), "Value must not be NaN");
+
         if (f is < 0 or > 1)
             throw new ArgumentOutOfRangeException(nameof(f), "Value must be [0, 1]");
 
@@ -60,6 +66,9 @@ public static class Floats
     public static void WriteNormalizedFloat24<T>(ref this T writer, float f)
         where T : struct, IByteWriter
     {
+        if (float.IsNaN(f))
+            throw new ArgumentOutOfRangeException(nameof(f), "Value must not be NaN");
+
         if (f is < 0 or > 1)
             throw new ArgumentOutOfRangeException(nameof(f), "Value must be [0, 1]");
 
@@ -97,12 +106,21 @@ public static class Floats
     public static void WriteRangeLimitedFloat8<T>(ref this T writer, float f, float min, float range)
         where T : struct, IByteWriter
     {
+        if (float.IsNaN(f))
+            throw new ArgumentOutOfRangeException(nameof(f), "Value must not be NaN");
+
+        if (!(range > 0))
+            throw new ArgumentOutOfRangeException(nameof(range), "Range must be > 0");
+
         writer.WriteNormalizedFloat8((f - min) / range);
     }
 
     public static float ReadRangeLimitedFloat8<T>(ref this T reader, float min, float range)
         where T : struct, IByteReader
     {
+        if (!(range > 0))
+            throw new ArgumentOutOfRangeException(nameof(range), "Range must be > 0");
+
         return reader.ReadNormalizedFloat8() * range + min;
     }
 
@@ -119,12 +137,21 @@ public static class Floats
     public static void WriteRangeLimitedFloat16<T>(ref this T writer, float f, float min, float range)
         where T : struct, IByteWriter
     {
+        if (float.IsNaN(f))
+            throw new ArgumentOutOfRangeException(nameof(f), "Value must not be NaN");
+
+        if (!(range > 0))
+            throw new ArgumentOutOfRangeException(nameof(range), "Range must be > 0");
+
         writer.WriteNormalizedFloat16((f - min) / range);
     }
 
     public static float ReadRangeLimitedFloat16<T>(ref this T reader, float min, float range)
         where T : struct, IByteReader
     {
+        if (!(range > 0))
+            throw new ArgumentOutOfRangeException(nameof(range), "Range must be > 0");
+
         return reader.ReadNormalizedFloat16() * range + min;
     }
 
@@ -141,12 +168,21 @@ public static class Floats
     public static void WriteRangeLimitedFloat24<T>(ref this T writer, float f, float min, float range)
         where T : struct, IByteWriter
     {
+        if (float.IsNaN(f))
+            throw new ArgumentOutOfRangeException(nameof(f), "Value must not be NaN");
+
+        if (!(range > 0))
+            throw new ArgumentOutOfRangeException(nameof(range), "Range must be > 0");
+
         writer.WriteNormalizedFloat24((f - min) / range);
     }
 
     public static float ReadRangeLimitedFloat24<T>(ref this T reader, float min, float range)
         where T : struct, IByteReader
     {
+        if (!(range > 0))
+            throw new ArgumentOutOfRangeException(nameof(range), "Range must be > 0");
+
         return reader.ReadNormalizedFloat24() * range + min;
     }
 }

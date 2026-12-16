@@ -42,6 +42,51 @@ public class FloatTests
     }
 
     [TestMethod]
+    public void FloatsRejectNaN()
+    {
+        // NaN slips through a plain 'f is < 0 or > 1' range check (all relational
+        // comparisons against NaN are false), so every writer checks for it
+        // explicitly and fails fast.
+        var serializer = new TestWriterReader();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.WriteNormalizedFloat8(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.WriteNormalizedFloat16(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.WriteNormalizedFloat24(float.NaN));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.WriteRangeLimitedFloat8(float.NaN, 0, 10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.WriteRangeLimitedFloat16(float.NaN, 0, 10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.WriteRangeLimitedFloat24(float.NaN, 0, 10));
+    }
+
+    [TestMethod]
+    public void RangeLimitedFloatsRequirePositiveRange()
+    {
+        // Range must be > 0 on both sides; NaN range is rejected too.
+        // Readers must throw before consuming any bytes from the stream.
+        var serializer = new TestWriterReader();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.WriteRangeLimitedFloat8(0.5f, 0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.WriteRangeLimitedFloat8(0.5f, 0, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.WriteRangeLimitedFloat8(0.5f, 0, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.WriteRangeLimitedFloat16(0.5f, 0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.WriteRangeLimitedFloat16(0.5f, 0, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.WriteRangeLimitedFloat16(0.5f, 0, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.WriteRangeLimitedFloat24(0.5f, 0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.WriteRangeLimitedFloat24(0.5f, 0, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.WriteRangeLimitedFloat24(0.5f, 0, float.NaN));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.ReadRangeLimitedFloat8(0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.ReadRangeLimitedFloat8(0, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.ReadRangeLimitedFloat8(0, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.ReadRangeLimitedFloat16(0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.ReadRangeLimitedFloat16(0, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.ReadRangeLimitedFloat16(0, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.ReadRangeLimitedFloat24(0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.ReadRangeLimitedFloat24(0, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => serializer.ReadRangeLimitedFloat24(0, float.NaN));
+    }
+
+    [TestMethod]
     public void RoundTripFloat16()
     {
         const int count = 100_000;
@@ -68,10 +113,12 @@ public class FloatTests
             var serializer = new TestWriterReader();
 
             var min = rng.NextSingle() * rng.Next(-100000, 100000);
-            var max = min + rng.NextSingle() * rng.Next(0, 100000);
-            var range = max - min;
+            // delta >= 1 is far above any ulp for these magnitudes, so the range is always > 0
+            var range = 1 + rng.NextSingle() * rng.Next(0, 100000);
 
             var input = min + rng.NextSingle() * range;
+            if ((input - min) / range > 1f)
+                continue; // boundary rounding can push the input fractionally past min + range
 
             serializer.WriteRangeLimitedFloat8(input, min, range);
             var output = serializer.ReadRangeLimitedFloat8(min, range);
@@ -91,10 +138,11 @@ public class FloatTests
             var serializer = new TestWriterReader();
 
             var min = rng.NextSingle() * rng.Next(-100000, 100000);
-            var max = min + rng.NextSingle() * rng.Next(0, 100000);
-            var range = max - min;
+            var range = 1 + rng.NextSingle() * rng.Next(0, 100000);
 
             var input = min + rng.NextSingle() * range;
+            if ((input - min) / range > 1f)
+                continue; // boundary rounding can push the input fractionally past min + range
 
             serializer.WriteRangeLimitedFloat16(input, min, range);
             var output = serializer.ReadRangeLimitedFloat16(min, range);
@@ -114,10 +162,12 @@ public class FloatTests
             var serializer = new TestWriterReader();
 
             var min = rng.NextSingle() * rng.Next(-100000, 100000);
-            var max = min + rng.NextSingle() * rng.Next(0, 100000);
-            var range = max - min;
+            // delta >= 1 is far above any ulp for these magnitudes, so the range is always > 0
+            var range = 1 + rng.NextSingle() * rng.Next(0, 100000);
 
             var input = min + rng.NextSingle() * range;
+            if ((input - min) / range > 1f)
+                continue; // boundary rounding can push the input fractionally past min + range
 
             serializer.WriteRangeLimitedFloat24(input, min, range);
             var output = serializer.ReadRangeLimitedFloat24(min, range);

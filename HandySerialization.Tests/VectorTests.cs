@@ -133,6 +133,89 @@ namespace HandySerialization.Tests
         }
 
         [TestMethod]
+        public void CompressedQuaternionRoundTripTwoComponentsTied()
+        {
+            // Regression test: a 90 degree rotation about X has W == X (both sqrt(0.5)),
+            // so two components tie for max magnitude. The writer used to skip BOTH tied
+            // components (emitting only 2 float16s) while the reader always reads 3,
+            // desyncing the stream by 2 bytes.
+
+            var h = MathF.Sqrt(0.5f);
+            var qin = new Quaternion(h, 0, 0, h); // 90 degrees about X, W and X tied at max magnitude
+
+            var serializer = new TestWriterReader();
+            serializer.WriteCompressedQuaternion(qin);
+            Assert.AreEqual(7, serializer.UnreadBytes, "A non-identity compressed quaternion is 1 flags byte + 3 float16s");
+
+            serializer.Write(new byte[] { 0xDE, 0xAD, 0xBE, 0xEF });
+            var qout = serializer.ReadCompressedQuaternion();
+            Assert.AreEqual(4, serializer.UnreadBytes, "Reading one quaternion must consume exactly the bytes written for it");
+
+            var dot = Quaternion.Dot(qin, qout);
+            Assert.IsFalse(float.IsNaN(dot));
+            Assert.IsTrue(dot > 0.99f, $"Round tripped quaternion is too far off, dot = {dot}");
+        }
+
+        [TestMethod]
+        public void CompressedQuaternionRoundTripXandYTied()
+        {
+            // Regression test: a 180 degree rotation about (1,1,0) has X == Y == sqrt(0.5),
+            // so the two largest components are tied in the middle of the sequence. The
+            // writer used to skip BOTH tied components (emitting only 2 float16s) while the
+            // reader always reads 3, desyncing the stream by 2 bytes.
+
+            var h = MathF.Sqrt(0.5f);
+            var qin = new Quaternion(h, h, 0, 0); // 180 degrees about (1,1,0), X and Y tied at max magnitude
+
+            var serializer = new TestWriterReader();
+            serializer.WriteCompressedQuaternion(qin);
+            Assert.AreEqual(7, serializer.UnreadBytes, "A non-identity compressed quaternion is 1 flags byte + 3 float16s");
+
+            serializer.Write(new byte[] { 0xDE, 0xAD, 0xBE, 0xEF });
+            var qout = serializer.ReadCompressedQuaternion();
+            Assert.AreEqual(4, serializer.UnreadBytes, "Reading one quaternion must consume exactly the bytes written for it");
+
+            var dot = Quaternion.Dot(qin, qout);
+            Assert.IsFalse(float.IsNaN(dot));
+            Assert.IsTrue(dot > 0.99f, $"Round tripped quaternion is too far off, dot = {dot}");
+        }
+
+        [TestMethod]
+        public void CompressedQuaternionRoundTripAllComponentsTied()
+        {
+            // Regression test: (0.5, 0.5, 0.5, 0.5) is a 120 degree rotation about (1,1,1)
+            // where all four components tie for max magnitude. The writer used to skip ALL
+            // FOUR components (emitting only the flags byte) while the reader always reads
+            // 3 float16s, desyncing the stream by 6 bytes.
+
+            var qin = new Quaternion(0.5f, 0.5f, 0.5f, 0.5f);
+
+            var serializer = new TestWriterReader();
+            serializer.WriteCompressedQuaternion(qin);
+            Assert.AreEqual(7, serializer.UnreadBytes, "A non-identity compressed quaternion is 1 flags byte + 3 float16s");
+
+            serializer.Write(new byte[] { 0xDE, 0xAD, 0xBE, 0xEF });
+            var qout = serializer.ReadCompressedQuaternion();
+            Assert.AreEqual(4, serializer.UnreadBytes, "Reading one quaternion must consume exactly the bytes written for it");
+
+            var dot = Quaternion.Dot(qin, qout);
+            Assert.IsFalse(float.IsNaN(dot));
+            Assert.IsTrue(dot > 0.99f, $"Round tripped quaternion is too far off, dot = {dot}");
+        }
+
+        [TestMethod]
+        public void CompressedQuaternionRejectsNaN()
+        {
+            // NaN is rejected fail-fast by the range limited float writers,
+            // so writing a quaternion with a NaN component throws.
+
+            var serializer = new TestWriterReader();
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => serializer.WriteCompressedQuaternion(new Quaternion(0, 0, 0, float.NaN)));
+            Assert.Throws<ArgumentOutOfRangeException>(() => serializer.WriteCompressedQuaternion(new Quaternion(float.NaN, 0, 0, 0)));
+        }
+
+        [TestMethod]
         public void QuaternionRoundTrip()
         {
             var rng = new Random(3572456);

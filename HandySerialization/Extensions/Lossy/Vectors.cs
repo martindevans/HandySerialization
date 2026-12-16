@@ -122,7 +122,7 @@ public static class Vectors
 
     /// <summary>
     /// Write a quaternion using 56bits. One byte is used as a header and then
-    /// 2 bytes is used for each of the three smallest channels. The largest channel is
+    /// 2 bytes is used for each of the other three channels. The largest channel is
     /// recovered mathematically from the fact a quaternion is unit length. Signs for all
     /// channels are preserved.
     /// </summary>
@@ -132,20 +132,23 @@ public static class Vectors
     public static void WriteCompressedQuaternion<T>(ref this T writer, Quaternion q)
         where T : struct, IByteWriter
     {
-        const float oneOverSqrt2 = 0.70710678118f;
+        // NaN can't be compared against the max magnitude, so the largest component
+        // couldn't be identified - reject before writing anything.
+        if (float.IsNaN(q.W) || float.IsNaN(q.X) || float.IsNaN(q.Y) || float.IsNaN(q.Z))
+            throw new ArgumentOutOfRangeException(nameof(q), "Quaternion must not contain NaN");
 
         // 8 bits of flags
-        // [8, 7]: Indicates which component has largest magnitude
+        // [7, 6]: Indicates which component has largest magnitude
         //           00: W
         //           01: X
         //           10: Y
         //           11: Z
-        // 6:      Sign of W (1 = negative)
-        // 5:      Sign of X (1 = negative)
-        // 4:      Sign of Y (1 = negative)
-        // 3:      Sign of Z (1 = negative)
-        // 2:      Indicates if the output should be an identity quaternion (all other flags ignored if set)
-        // 1:      Unused
+        // 5:      Sign of W (1 = negative)
+        // 4:      Sign of X (1 = negative)
+        // 3:      Sign of Y (1 = negative)
+        // 2:      Sign of Z (1 = negative)
+        // 1:      Indicates if the output should be an identity quaternion (all other flags ignored if set)
+        // 0:      Unused
         var flags = new QuaternionBits();
 
         // Identity check
@@ -180,17 +183,16 @@ public static class Vectors
         // Write the flags
         writer.Write(flags.Value);
 
-        // Write each element, skipping the largest
-        // ReSharper disable CompareOfFloatsByEqualityOperator
-        if (Math.Abs(q.W) != max)
-            writer.WriteRangeLimitedFloat16(MathF.Abs(q.W), 0, oneOverSqrt2);
-        if (Math.Abs(q.X) != max)
-            writer.WriteRangeLimitedFloat16(MathF.Abs(q.X), 0, oneOverSqrt2);
-        if (Math.Abs(q.Y) != max)
-            writer.WriteRangeLimitedFloat16(MathF.Abs(q.Y), 0, oneOverSqrt2);
-        if (Math.Abs(q.Z) != max)
-            writer.WriteRangeLimitedFloat16(MathF.Abs(q.Z), 0, oneOverSqrt2);
-        // ReSharper restore CompareOfFloatsByEqualityOperator
+        // Write each element, skipping only the one flagged as largest - on ties we
+        // still write exactly three elements, so the stream never desyncs
+        if (flags.LargestMagnitude != QuaternionBits.LargestMagnitudeElement.W)
+            writer.WriteRangeLimitedFloat16(MathF.Abs(q.W), 0, Constants.OneOverSqrt2);
+        if (flags.LargestMagnitude != QuaternionBits.LargestMagnitudeElement.X)
+            writer.WriteRangeLimitedFloat16(MathF.Abs(q.X), 0, Constants.OneOverSqrt2);
+        if (flags.LargestMagnitude != QuaternionBits.LargestMagnitudeElement.Y)
+            writer.WriteRangeLimitedFloat16(MathF.Abs(q.Y), 0, Constants.OneOverSqrt2);
+        if (flags.LargestMagnitude != QuaternionBits.LargestMagnitudeElement.Z)
+            writer.WriteRangeLimitedFloat16(MathF.Abs(q.Z), 0, Constants.OneOverSqrt2);
 
         static float MaxMagnitude(float w, float x, float y, float z)
         {
@@ -210,8 +212,6 @@ public static class Vectors
     public static Quaternion ReadCompressedQuaternion<T>(ref this T reader)
         where T : struct, IByteReader
     {
-        const float oneOverSqrt2 = 0.7071067f;
-
         var flags = new QuaternionBits { Value = reader.ReadUInt8() };
 
         // Check for the special identity flag
@@ -219,9 +219,9 @@ public static class Vectors
             return Quaternion.Identity;
 
         // Read the three components, we don't know which is which yet
-        var a = reader.ReadRangeLimitedFloat16(0, oneOverSqrt2);
-        var b = reader.ReadRangeLimitedFloat16(0, oneOverSqrt2);
-        var c = reader.ReadRangeLimitedFloat16(0, oneOverSqrt2);
+        var a = reader.ReadRangeLimitedFloat16(0, Constants.OneOverSqrt2);
+        var b = reader.ReadRangeLimitedFloat16(0, Constants.OneOverSqrt2);
+        var c = reader.ReadRangeLimitedFloat16(0, Constants.OneOverSqrt2);
 
         // Recover all 4 components
         float w = 0, x = 0, y = 0, z = 0;
