@@ -261,6 +261,53 @@ public class BitWritingTests
     }
 
     [TestMethod]
+    public void RiceCode32RejectsLargeQuotient()
+    {
+        // Regression test: the quotient used to be cast to byte before writing, so
+        // any value whose quotient (value >> k) exceeded 255 was silently truncated -
+        // 1000 with k=0 round tripped as 1000 % 256 = 232, with no exception.
+
+        var mem = new MemoryStream();
+        var byteWriter = new StreamByteWriter(mem);
+        var bitWriter = new BitWriter();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => bitWriter.WriteRiceCode32(ref byteWriter, 256, k: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => bitWriter.WriteRiceCode32(ref byteWriter, 1000, k: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => bitWriter.WriteRiceCode32(ref byteWriter, uint.MaxValue, k: 0));
+
+        // q == 255 is the largest valid quotient and must round trip
+        bitWriter.WriteRiceCode32(ref byteWriter, 255, k: 0);
+        bitWriter.Flush(ref byteWriter);
+        mem.Position = 0;
+
+        var byteReader = new StreamByteReader(mem);
+        var bitReader = new BitReader();
+        Assert.AreEqual(255u, bitReader.ReadRiceCode32(ref byteReader, k: 0));
+    }
+
+    [TestMethod]
+    public void RiceCode32RejectsInvalidK()
+    {
+        var mem = new MemoryStream();
+
+        var byteWriter = new StreamByteWriter(mem);
+        var bitWriter = new BitWriter();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => bitWriter.WriteRiceCode32(ref byteWriter, 12, 32));
+        Assert.Throws<ArgumentOutOfRangeException>(() => bitWriter.WriteRiceCode32(ref byteWriter, 12, 33));
+        Assert.Throws<ArgumentOutOfRangeException>(() => bitWriter.WriteRiceCode32(ref byteWriter, 12, byte.MaxValue));
+
+        mem.Position = 0;
+
+        var byteReader = new StreamByteReader(mem);
+        var bitReader = new BitReader();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => bitReader.ReadRiceCode32(ref byteReader, 32));
+        Assert.Throws<ArgumentOutOfRangeException>(() => bitReader.ReadRiceCode32(ref byteReader, 33));
+        Assert.Throws<ArgumentOutOfRangeException>(() => bitReader.ReadRiceCode32(ref byteReader, byte.MaxValue));
+    }
+
+    [TestMethod]
     public void RoundtripEliasGamma()
     {
         var mem = new MemoryStream();
